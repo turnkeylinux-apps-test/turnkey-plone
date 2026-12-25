@@ -1,0 +1,16 @@
+#!/bin/bash -e
+# run a script on the Plone database, as the user of Plone. The database is used
+# by one process at a time: the service is stopped meanwhile.
+# usage: turnkey-plone-run SCRIPT [ARGUMENT...]
+# SCRIPT is a file in /usr/local/share/turnkey-plone or a full path
+
+[ $# -ge 1 ] || { sed -n '2,5s/^# //p' "$0" >&2; exit 1; }
+script=$1; shift
+[[ $script == /* ]] || script=/usr/local/share/turnkey-plone/$script
+
+if systemctl --quiet is-active plone.service; then
+    systemctl stop plone.service
+    trap 'systemctl start plone.service' EXIT
+fi
+cd /var/lib/plone
+runuser -u plone -- /opt/plone/bin/zconsole run /etc/plone/zope.conf "$script" "$@"

@@ -1,38 +1,38 @@
-#!/bin/sh -ex
+#!/bin/bash -ex
 
-SRC=/usr/local/src
-DEST=/usr/local/share/plone
-
+VERSION=6.2.4
+CONSTRAINTS_SHA256=5cf9ff7b9490d405ce3e356547b086b441e59b7d3d990c92c842e542542b4479
 ADMIN_PASS=turnkey
 
-# unpack and install
-tar -zxf $SRC/Plone-*.tgz -C $SRC
-rm $SRC/Plone-*.tgz
+DEST=/opt/plone
+VAR=/var/lib/plone
+SHARE=/usr/local/share/turnkey-plone
 
-[ "$FAB_HTTP_PROXY" ] && export HTTP_PROXY=$FAB_HTTP_PROXY
-$SRC/Plone-*/install.sh --target=$DEST --password=$ADMIN_PASS \
-    --with-python=/usr/bin/python3 --nobuildout zeo
-unset HTTP_PROXY
+useradd --system --home-dir $VAR --shell /usr/sbin/nologin plone
+install -d -o plone -g plone -m 750 $VAR $VAR/filestorage $VAR/blobstorage $VAR/cache
+mkdir -p /etc/plone/package-includes
+chown -R root:plone /etc/plone
 
-rm -rf $SRC/Plone-*
+# Plone with the versions tested by its authors
+python3 -m venv $DEST
+curl -fsSL "https://dist.plone.org/release/$VERSION/constraints.txt" -o $DEST/constraints.txt
+echo "$CONSTRAINTS_SHA256  $DEST/constraints.txt" | sha256sum -c
+$DEST/bin/pip install --no-cache-dir -c $DEST/constraints.txt "Plone==$VERSION" plone.api
+$DEST/bin/pip check
+$DEST/bin/python -c 'import plone.classicui'
 
-# make plone clients listen on localhost (we proxy through via apache)
-CONF=$DEST/zeocluster/buildout.cfg
-sed -i "s|^http-address.*|http-address = 127.0.0.1:8080|" $CONF
-sed -i "s|^client2-address.*|client2-address = 127.0.0.1:8081|" $CONF
-cd $DEST/zeocluster
-sudo -u plone_buildout bin/buildout
+# administrator and site
+cd $VAR
+runuser -u plone -- $DEST/bin/addzopeuser -c /etc/plone/zope.conf admin $ADMIN_PASS
+runuser -u plone -- $DEST/bin/zconsole run /etc/plone/zope.conf $SHARE/create_site.py
+runuser -u plone -- $DEST/bin/zconsole run /etc/plone/zope.conf $SHARE/pack.py
+rm -f $VAR/filestorage/Data.fs.old $VAR/filestorage/Data.fs.lock
+chmod -R o= $VAR
 
-# replace default overview with custom welcome page
-mv $SRC/plone-overview.pt $DEST/buildout-cache/eggs/cp39/Products.CMFPlone-*.egg/Products/CMFPlone/browser/templates/plone-overview.pt
-
-# enable initscript
-update-rc.d plone defaults
-
-# apache configuration
+# web
 a2dissite 000-default
+a2enmod headers proxy proxy_http rewrite ssl
 a2ensite plone
-a2enmod proxy
-a2enmod proxy_http
-a2enmod rewrite
+apache2ctl configtest
 
+systemctl enable plone apache2

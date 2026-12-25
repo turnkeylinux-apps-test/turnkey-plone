@@ -1,39 +1,45 @@
 Plone - Open Source Content Management
 ======================================
 
-`Plone`_ is a free and open source content management system built on
-top of the Zope application server. Plone can be used for any kind of
-website, including blogs, internet sites, webshops and internal
-websites. It's also used as a document publishing system and
-collaboration tool. Plone features a flexible workflow, extensibility
-and good security.
+`Plone`_ is a free and open source content management system written in Python,
+for web sites, intranets and document publishing. It is known for its security,
+its workflows and its detailed permissions.
 
-This appliance includes all the standard features in `TurnKey Core`_,
-and on top of that:
+This is an unofficial **test build**. Do not use it in production.
+
+This appliance includes all the standard features in `TurnKey Core`_, and on
+top of that:
 
 - Plone configurations:
-   
-   - Installed from upstream source code to /usr/local/share/plone
-   - Plone configured as ZeoCluster:
-      
-      - Better load balancing options.
-      - Ability to run scripts against live/development site.
-      - Better debugging.
-      - Reserve client for administrative access, etc...
 
-   **Security note**: Updates to Plone may require supervision so
-   they **ARE NOT** configured to install automatically. See `Plone
-   documentation`_ for upgrading.
+   - Version 6.2.4 with the classic interface (Classic UI), installed with pip in
+     /opt/plone. The new interface, Volto, is not included: it needs Node.js and
+     more memory.
 
-   - Configured Plone/Zeo services to bind to localhost, with Apache
-     rewriting URLS and proxying to the ZeoCluster
-   - /usr/local/bin/plone-add-apachevhost: custom script to add Plone
-     sites as Apache VirtualHosts.
+     **Security note**: Updates to Plone may require supervision so they **ARE
+     NOT** configured to install automatically. See the `Plone documentation`_
+     for upgrading.
+
+   - The site is ready to use. Change title and language in *Site Setup*.
+   - Configuration in /etc/plone, database and files in /var/lib/plone.
+   - Old versions of the objects are removed from the database every week. Plone
+     stops for a moment meanwhile.
+   - Log: ``journalctl -u plone``
 
 - SSL support out of the box.
-- Postfix MTA (bound to localhost) to allow sending of email (e.g.,
-  password recovery).
+- Postfix MTA (bound to localhost) to allow sending of email (e.g., password
+  recovery).
 - Webmin modules for configuring Apache2 and Postfix.
+
+2 GB of RAM are recommended.
+
+Zope administration
+-------------------
+
+The root of Zope, needed for example to create other sites, is not reachable from
+the network. Open a tunnel and visit http://localhost:8080/ ::
+
+    ssh -L 8080:127.0.0.1:8080 root@APPLIANCE
 
 Credentials *(passwords set at first boot)*
 -------------------------------------------
@@ -42,6 +48,6 @@ Credentials *(passwords set at first boot)*
 -  Plone: username **admin**
 
 
-.. _Plone: http://plone.org
+.. _Plone: https://plone.org/
 .. _TurnKey Core: https://www.turnkeylinux.org/core
-.. _Plone documentation: https://docs.plone.org/manage/upgrading/index.html
+.. _Plone documentation: https://6.docs.plone.org/
