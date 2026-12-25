@@ -35,4 +35,4 @@ a2enmod headers proxy proxy_http rewrite ssl
 a2ensite plone
 apache2ctl configtest
 
-systemctl enable plone apache2
+systemctl enable plone.service

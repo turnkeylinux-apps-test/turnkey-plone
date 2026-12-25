@@ -15,8 +15,10 @@ code() { web -o /dev/null -w '%{http_code}' "$@"; }
 api() { web -H 'Accept: application/json' "$@"; }
 wait_up() { for _ in {1..60}; do [ "$(code "$base/" || true)" != 200 ] || return 0; sleep 2; done; fail "no answer"; }
 
-systemctl --quiet is-active plone.service apache2.service
-systemctl --quiet is-enabled plone.service apache2.service
+for unit in plone.service apache2.service; do
+    systemctl --quiet is-active $unit || fail "$unit not running"
+    systemctl --quiet is-enabled $unit || fail "$unit not enabled"
+done
 wait_up
 version=$(/opt/plone/bin/python -c 'from importlib.metadata import version; print(version("Plone"))')
 [ "$version" = 6.2.4 ] || fail "unexpected version $version"
@@ -41,7 +43,17 @@ token() { api -H 'Content-Type: application/json' "$base/@login" \
     | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token", ""))'; }
 [ -z "$(token turnkey)" ] || fail "build time password accepted"
 web -c "$work/cookies" -o "$work/login.html" "$base/login"
-auth=$(grep -oE 'name="_authenticator" value="[^"]+' "$work/login.html" | head -1 | sed 's/.*"//')
+auth=$(python3 - "$work/login.html" <<'PY'
+import sys
+from html.parser import HTMLParser
+class P(HTMLParser):
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "input" and a.get("name") == "_authenticator" and not self.found:
+            self.found = a["value"]
+p = P(); p.found = ""; p.feed(open(sys.argv[1]).read()); print(p.found)
+PY
+)
 web -L -b "$work/cookies" -c "$work/cookies" -o "$work/in.html" "$base/login" \
     --data-urlencode __ac_name=admin --data-urlencode "__ac_password=$password" \
     --data-urlencode "_authenticator=$auth" --data-urlencode 'buttons.login=Log in'
@@ -62,7 +74,7 @@ api "${A[@]}" -X POST "$base/$word/@workflow/publish" >/dev/null
 web "$base/$word" | grep -q "text-$word" || fail "published page not shown"
 [ "$(code "$base/$word?a=b%20c%3Fd")" = 200 ] || fail "query string"
 [ "$(code "$base/no%20page%3F")" = 404 ] || fail "address with a space"
-api "$base/@search?SearchableText=$word" | grep -q "$base/$word" || fail "search"
+web "$base/@@search?SearchableText=$word" | grep "href=\"$base/$word" >/dev/null || fail "search"
 
 # image: upload, resized copy (Pillow), blob on disk
 /opt/plone/bin/python - "$work/i.png" <<'PY'
