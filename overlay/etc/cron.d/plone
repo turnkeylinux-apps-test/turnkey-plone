@@ -1,0 +1,2 @@
+# remove the old versions of the objects from the database, keeping a week
+30 3 * * 0 root /usr/local/sbin/turnkey-plone-run pack.py >/dev/null

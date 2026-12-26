@@ -1,0 +1,22 @@
+[Unit]
+Description=Plone content management system
+After=network.target
+
+[Service]
+User=plone
+Group=plone
+ExecStart=/opt/plone/bin/runwsgi /etc/plone/zope.ini
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=300
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+StateDirectory=plone
+StateDirectoryMode=0750
+
+[Install]
+WantedBy=multi-user.target
